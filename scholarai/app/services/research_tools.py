@@ -45,7 +45,7 @@ def generate_tool(action, report, config, gap=None):
 Use only the supplied investigation; do not invent citations, results, novelty or sample sizes.
 Distinguish evidence from speculation, acknowledge uncertainty and abstract-only limitations.
 Suggest appropriate tests conditionally on design and assumptions. Do not give clinical advice.
-If selected_gap is present, focus the response on that gap while distinguishing it from established evidence.\nFor hypotheses, specify testable H0/H1, independent and dependent variables, suitable statistical tests, feasibility and significance. For methodology, discuss ethics and sample size planning, sampling, data collection, analysis, limitations and a realistic timeline. Do not invent sample sizes.
+For hypotheses, specify testable H0/H1 and variables. For methodology, discuss ethics and sample size planning.
 For criticism, assess the proposed research idea and avoid asserting novelty without a systematic search.
 For recommendations, link each recommendation to supplied evidence where possible.
 Return a JSON object with these keys as nonempty strings: """ + ", ".join(FIELDS[action]) + """

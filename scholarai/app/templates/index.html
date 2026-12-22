@@ -156,20 +156,6 @@
           <h3>References used in analysis</h3>
           <div id="references"></div>
         </section>
-        <section class="result-panel" id="research-workspace" aria-labelledby="workspace-title">
-          <h3 id="workspace-title">Research workspace</h3>
-          <p class="muted">Build on this investigation's evidence. Each tool makes an additional AI request.</p>
-          <label for="workspace-gap">Research gap (optional)</label>
-          <select id="workspace-gap"><option value="">Entire investigation</option></select>
-          <div class="workspace-actions">
-            <button type="button" data-research-action="hypotheses">Generate hypotheses</button>
-            <button type="button" data-research-action="critic">Critique research idea</button>
-            <button type="button" data-research-action="recommendations">Research recommendations</button>
-            <button type="button" data-research-action="methodology">Design methodology</button>
-          </div>
-          <p id="workspace-status" role="status" aria-live="polite"></p>
-          <div id="workspace-output"></div>
-        </section>
         <section class="result-panel" id="proposal-panel">
           <h3>Generate research proposal</h3>
           <p class="muted">Turn this investigation's evidence and gaps into a draft research plan. Uses an additional AI request.</p>
@@ -183,6 +169,5 @@
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
     <script src="{{ url_for('static', filename='js/proposal.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/research-workspace.js') }}"></script>
   </body>
 </html>
