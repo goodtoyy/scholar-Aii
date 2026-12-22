@@ -135,7 +135,7 @@ function renderResults(data) {
   renderList(references, data.references, "No references were used in the analysis.");
   resultsSection.hidden = false;
   renderKnowledgeGraph(data.knowledge_graph);
-  renderEvidenceExplorer(data.knowledge_graph);
+  renderEvidenceExplorer(data.knowledge_graph, data);
   resultsSection.hidden = false;
   resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -686,7 +686,7 @@ function createEvidencePaperCard(source, stance, explanation) {
   return details;
 }
 
-function renderEvidenceExplorer(graph) {
+function renderEvidenceExplorer(graph, report = {}) {
   const groups = {
     supporting: document.querySelector("#kg-supporting-papers"),
     opposing: document.querySelector("#kg-opposing-papers"),
@@ -702,15 +702,25 @@ function renderEvidenceExplorer(graph) {
     title: p.label, authors: p.authors, year: p.year, journal: p.journal,
     doi: p.doi, url: p.url, abstract: p.description,
   }]));
-  const seen = { supporting: new Set(), opposing: new Set() };
+  const seen = { supporting: new Set(), opposing: new Set(), mixed: new Set() };
   for (const claim of nodes.filter(node => node.type === "claim")) {
-    const stance = ["supporting", "opposing"].includes(claim.stance) ? claim.stance : "mixed / inconclusive";
-    const targetKey = claim.stance === "supporting" || claim.stance === "opposing" ? claim.stance : "mixed";
+    const targetKey = ["supporting", "opposing"].includes(claim.stance) ? claim.stance : "mixed";
     for (const source of claim.sources || []) {
       const key = String(source.title || "").toLowerCase();
-      if (!key || seen[targetKey]?.has(key)) continue;
-      seen[targetKey]?.add(key);
-      groups[targetKey].append(createEvidencePaperCard(source, stance, claim.description));
+      if (!key || seen[targetKey].has(key)) continue;
+      seen[targetKey].add(key);
+      groups[targetKey].append(createEvidencePaperCard(source, targetKey, claim.description));
+    }
+  }
+  // Evidence analysis can succeed even if graph extraction is incomplete.
+  const refs = new Map((report.references || []).map(r => [String(r.title || "").toLowerCase(), r]));
+  for (const key of ["supporting", "opposing", "mixed"]) {
+    for (const item of report[key + "_evidence"] || []) {
+      if (!item || typeof item !== "object" || !item.title) continue;
+      const title = item.title.toLowerCase();
+      if (seen[key].has(title)) continue;
+      seen[key].add(title);
+      groups[key].append(createEvidencePaperCard(refs.get(title) || item, key, item.reason || ""));
     }
   }
   if (!groups.mixed.children.length) groups.mixed.append(makeText("p", "muted", "No mixed or inconclusive paper-linked claims were extracted."));
@@ -729,6 +739,21 @@ function renderEvidenceExplorer(graph) {
   }
   if (!groups.gaps.children.length) groups.gaps.append(makeText("p", "muted", "No research gaps were extracted."));
   if (!groups.limitations.children.length) groups.limitations.append(makeText("p", "muted", "No limitations were extracted."));
+  const concepts = nodes.filter(n => n.type === "concept");
+  const panel = document.querySelector("#kg-concepts");
+  if (panel) {
+    panel.replaceChildren();
+    for (const node of concepts) {
+      const card = document.createElement("article");
+      card.className = "evidence-card";
+      card.append(makeText("h4", "", node.label));
+      card.append(makeText("p", "muted", node.concept_type === "context" ? "Search concept — not a verified finding" : "Extracted concept"));
+      if (node.description) card.append(makeText("p", "", node.description));
+      appendSourceLinks(card, node.sources || []);
+      panel.append(card);
+    }
+    if (!concepts.length) panel.append(makeText("p", "muted", "No concepts were extracted."));
+  }
 }
 
 function showKnowledgeStatDetails(kind, label) {
