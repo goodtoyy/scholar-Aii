@@ -70,12 +70,12 @@ def providers_route():
 
 @main_bp.post("/api/proposal")
 def proposal_route():
-    from app.services.proposal import generate_proposal
+    from app.services.proposal import generate_proposal, generate_intelligence_report
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict) or not isinstance(payload.get("report"), dict):
         return jsonify({"error": "An investigation report is required."}), 400
     try:
-        return jsonify(generate_proposal(payload["report"], current_app.config))
+        return jsonify((generate_intelligence_report if payload.get("mode") == "hypothesis" else generate_proposal)(payload["report"], current_app.config))
     except IntegrationError as exc:
         return jsonify({"error": exc.message, "code": exc.code}), exc.status_code
     except Exception:

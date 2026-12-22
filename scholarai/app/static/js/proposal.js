@@ -12,7 +12,7 @@
     pdfButton = document.createElement("button");
     pdfButton.type = "button";
     pdfButton.className = "secondary-button";
-    pdfButton.textContent = "Download proposal PDF";
+    pdfButton.textContent = "Download research report PDF";
     pdfButton.addEventListener("click", () => {
       if (current !== generation) return;
       try {
@@ -30,7 +30,7 @@
           }
           y += 4;
         }
-        write("Research proposal", true);
+        write("Research Intelligence Report", true);
         for (const [key, value] of Object.entries(data.sections || {})) {
           write(key.replaceAll("_", " ").replace(/^./, c => c.toUpperCase()), true);
           write(value);
@@ -44,7 +44,7 @@
           doc.setPage(i); doc.setFont("times", "normal"); doc.setFontSize(10);
           doc.text(String(i), 105, 287, {align: "center"});
         }
-        doc.save("scholarai-research-proposal.pdf");
+        doc.save("scholarai-research-intelligence-report.pdf");
       } catch (error) {
         status.textContent = error.message || "PDF download failed.";
       }
@@ -70,7 +70,7 @@
     clearPdfButton();
     button.disabled = true;
     output.replaceChildren();
-    status.textContent = "Generating your research proposal…";
+    status.textContent = "Generating your integrated research intelligence report…";
     // Send only the evidence summary, gap nodes and citation metadata.
     const compact = {
       research_idea: report.research_idea, summary: report.summary,
@@ -86,12 +86,27 @@
     try {
       const response = await fetch("/api/proposal", {
         method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({report: compact})
+        body: JSON.stringify({report: compact, mode: "hypothesis"})
       });
       const data = await readJsonResponse(response);
-      if (!response.ok) throw new Error(data.error || "Proposal generation failed.");
+      if (!response.ok) throw new Error(data.error || "Research report generation failed.");
       if (current !== generation) return;
-      for (const [key, value] of Object.entries(data.sections || {})) {
+      const groups = [
+        ["AI Hypothesis Generator", ["research_question", "null_hypothesis", "alternative_hypothesis", "variables"]],
+        ["AI Research Critic", ["research_critic"]],
+        ["Evidence-backed Recommendations", ["evidence_backed_recommendations"]],
+        ["Methodology Designer", ["methodology_design", "uncertainties_and_next_steps"]]
+      ];
+      for (const [title, keys] of groups) {
+        const group = document.createElement("section");
+        group.className = "evidence-card";
+        const groupTitle = document.createElement("h3");
+        groupTitle.textContent = title;
+        group.append(groupTitle);
+        output.append(group);
+        for (const key of keys) {
+          const value = data.sections?.[key];
+          if (!value) continue;
         const section = document.createElement("section");
         section.className = "evidence-card";
         const heading = document.createElement("h4");
@@ -100,7 +115,8 @@
         paragraph.textContent = value;
         paragraph.style.whiteSpace = "pre-wrap";
         section.append(heading, paragraph);
-        output.append(section);
+        group.append(section);
+        }
       }
       if (data.references?.length) {
         const heading = document.createElement("h4");
@@ -120,7 +136,7 @@
       if (Object.keys(data.sections || {}).length) addPdfButton(data, current);
       status.textContent = data.notice || "Draft generated. Verify before use.";
     } catch (error) {
-      if (current === generation) status.textContent = error.message || "Proposal generation failed.";
+      if (current === generation) status.textContent = error.message || "Research report generation failed.";
     } finally {
       if (current === generation) button.disabled = false;
     }
