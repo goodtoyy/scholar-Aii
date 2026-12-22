@@ -28,6 +28,8 @@ def _paper_reference(paper, analyzed=True):
         "url": paper.get("url", ""),
         "doi": paper.get("doi", ""),
         "source": paper.get("source", ""),
+        "journal": paper.get("journal", ""),
+        "abstract": paper.get("abstract", ""),
         "research_categories": paper.get("research_categories", []),
         "study_type": paper.get("study_type", ""),
         "relevance_level": paper.get("relevance_level", ""),
@@ -35,6 +37,7 @@ def _paper_reference(paper, analyzed=True):
         "medical_relevance_score": paper.get("medical_relevance_score"),
         "medical_relevance_level": paper.get("medical_relevance_level", ""),
         "medical_relevance_components": paper.get("medical_relevance_components", {}),
+        "search_screening": paper.get("search_screening", {}),
         "used_in_analysis": analyzed,
     }
 
@@ -47,7 +50,44 @@ def _screening_summary(papers):
     return counts
 
 
-def _empty_report(idea, retrieval, papers, message, investigation_id=None):
+def _add_report_context(graph, retrieval, limitations):
+    """Expose query concepts and search limitations without presenting them as evidence."""
+    import hashlib
+    nodes = graph.setdefault("nodes", [])
+    edges = graph.setdefault("edges", [])
+    root = graph.get("root_id")
+    def add(kind, label, description, **extra):
+        label = str(label or "").strip()
+        if not label:
+            return
+        if any(n.get("type") == kind and n.get("label", "").casefold() == label.casefold() for n in nodes):
+            return
+        ident = "context_" + hashlib.sha1((kind + label.casefold()).encode()).hexdigest()[:16]
+        nodes.append(dict(id=ident, type=kind, label=label[:500], description=description, **extra))
+        if root:
+            edges.append(dict(id="context_edge_" + ident, source=root, target=ident,
+                              relation="query_context" if kind == "concept" else "report_limitation",
+                              evidence=description, sources=[], confidence="unclear"))
+    pico = retrieval.get("pico") or {}
+    if not any(n.get("type") == "concept" for n in nodes):
+        for field in ("population", "exposure_intervention", "comparator", "outcome"):
+            value = pico.get(field)
+            if isinstance(value, str) and value.strip():
+                add("concept", value, "Search query component (" + field.replace("_", " ") +
+                    "); not an independently verified scientific finding.", concept_type="context", sources=[])
+    if not any(n.get("type") == "limitation" for n in nodes):
+        for item in limitations or []:
+            if isinstance(item, str) and item.strip():
+                add("limitation", item, "Investigation-level limitation, not a paper-specific finding.", sources=[])
+    summary = graph.setdefault("summary", {})
+    summary.update(nodes=len(nodes), connections=len(edges),
+                   concepts=sum(n.get("type") == "concept" for n in nodes),
+                   claims=sum(n.get("type") == "claim" for n in nodes),
+                   limitations=sum(n.get("type") == "limitation" for n in nodes))
+    return graph
+
+
+def _empty_report(idea, retrieval, papers, message, investigation_id=None, config=None):
     limitations = [message]
     if retrieval.get("note"):
         limitations.append(str(retrieval["note"]))
@@ -59,6 +99,7 @@ def _empty_report(idea, retrieval, papers, message, investigation_id=None):
         "mixed_evidence": [],
         "limitations": limitations,
         "references": [],
+        "discovered_papers": [_paper_reference(paper, analyzed=False) for paper in papers],
         "paper_assessments": [
             _paper_reference(paper, analyzed=False) for paper in papers
         ],
@@ -68,8 +109,8 @@ def _empty_report(idea, retrieval, papers, message, investigation_id=None):
         "papers_analyzed": 0,
         "screening": _screening_summary(papers),
         "retrieval": retrieval,
-        "providers": {"literature": "ScholarXIV", "analysis": _analysis_name(config)},
-        "knowledge_graph": assemble_knowledge_graph(idea, papers, {}),
+        "providers": {"literature": "ScholarXIV", "analysis": _analysis_name(config or {})},
+        "knowledge_graph": _add_report_context(assemble_knowledge_graph(idea, papers, {}), retrieval, limitations),
         "investigation_id": investigation_id,
     }
 
@@ -88,7 +129,7 @@ def investigate(idea, config):
             retrieval,
             papers,
             "ScholarXIV returned no matching papers. This means the search did not retrieve evidence; it does not mean the hypothesis is false.",
-            investigation_id,
+            investigation_id, config,
         )
         save_investigation(config.get("DATABASE_PATH", ""), investigation_id, idea, report)
         return report
@@ -122,16 +163,22 @@ def investigate(idea, config):
         medical_threshold = float(config.get("MEDICAL_SEARCH_RELEVANCE_THRESHOLD", 35))
     except (TypeError, ValueError):
         medical_threshold = 35.0
-    selected = [
-        paper for paper in analyzable
-        if paper.get("relevance_level") in {"direct", "partial"}
-        or (pico and paper.get("medical_relevance_score", 0) >= medical_threshold)
-    ]
+    if pico:
+        from app.services.search_screening import screen
+        selected = [
+            paper for paper in analyzable
+            if (paper.get("search_screening") or screen(paper, idea, pico)).get("eligible", False)
+        ]
+    else:
+        selected = [
+            paper for paper in analyzable
+            if paper.get("relevance_level") in {"direct", "partial"}
+        ]
     if pico:
         selected.sort(
             key=lambda paper: (
+                paper.get("search_screening", {}).get("score", 0),
                 paper.get("medical_relevance_score", 0),
-                paper.get("relevance_level") == "direct",
                 paper.get("relevance_score", 0),
             ),
             reverse=True,
@@ -154,17 +201,17 @@ def investigate(idea, config):
             retrieval,
             papers,
             "Papers were retrieved, but none had enough topical overlap with the hypothesis and a usable abstract to justify evidence analysis. The hypothesis remains unassessed.",
-            investigation_id,
+            investigation_id, config,
         )
         save_investigation(config.get("DATABASE_PATH", ""), investigation_id, idea, report)
         return report
 
     try:
         max_analysis = max(
-            1, min(int(config.get("GEMINI_MAX_ANALYSIS_PAPERS", 20)), 40)
+            16, min(int(config.get("GEMINI_MAX_ANALYSIS_PAPERS", 16)), 40)
         )
     except (TypeError, ValueError):
-        max_analysis = 20
+        max_analysis = 16
     selected = selected[:max_analysis]
 
     mode = config.get("AI_PROVIDER", "gemini")
@@ -203,6 +250,39 @@ def investigate(idea, config):
             "The knowledge graph could not be generated. Evidence analysis remains available."
         )
 
+    # Keep evidence visible even when the separate graph extraction fails or
+    # returns no claims. Reuse only findings already linked to retrieved papers.
+    graph = report["knowledge_graph"]
+    if not any(n.get("type") == "claim" for n in graph.get("nodes", [])):
+        claims = []
+        for field, stance in (("supporting_evidence", "supporting"),
+                              ("opposing_evidence", "opposing"),
+                              ("mixed_evidence", "mixed")):
+            for item in report.get(field, []):
+                if isinstance(item, dict) and item.get("title") and item.get("reason"):
+                    claims.append({"claim": item["reason"], "evidence": item["reason"],
+                                   "stance": stance, "confidence": "low",
+                                   "paper_titles": [item["title"]]})
+        if claims:
+            fallback = assemble_knowledge_graph(idea, selected, {"claims": claims})
+            existing = {n["id"] for n in graph.get("nodes", [])}
+            for node in fallback["nodes"]:
+                if node["id"] not in existing:
+                    graph["nodes"].append(node)
+                    existing.add(node["id"])
+            existing_edges = {(e["source"], e["target"], e["relation"]) for e in graph.get("edges", [])}
+            for edge in fallback["edges"]:
+                key = (edge["source"], edge["target"], edge["relation"])
+                if key not in existing_edges:
+                    edge = dict(edge, id="fallback_" + str(len(graph["edges"]) + 1))
+                    graph["edges"].append(edge)
+                    existing_edges.add(key)
+            summary = graph.setdefault("summary", {})
+            summary["nodes"] = len(graph["nodes"])
+            summary["connections"] = len(graph["edges"])
+            summary["claims"] = sum(n.get("type") == "claim" for n in graph["nodes"])
+            graph["notice"] = graph.get("notice", "") + " Claims include evidence-analysis summaries; verify against the original abstracts."
+
     # Every paper sent to the AI provider is listed, even if Gemini only cites a subset
     # in its supporting/opposing/mixed evidence sections.
     assessment_map = {
@@ -226,6 +306,8 @@ def investigate(idea, config):
         assessments.append(item)
     report["paper_assessments"] = assessments
     report["references"] = [_paper_reference(paper) for paper in selected]
+    selected_ids = {id(paper) for paper in selected}
+    report["discovered_papers"] = [_paper_reference(paper, analyzed=id(paper) in selected_ids) for paper in papers]
 
     excluded = len(papers) - len(selected)
     if excluded:
@@ -238,6 +320,7 @@ def investigate(idea, config):
         "literature": "ScholarXIV",
         "analysis": _analysis_name(config),
     }
+    _add_report_context(report["knowledge_graph"], retrieval, report.get("limitations", []))
     retrieval["investigation_duration_seconds"] = round(
         time.perf_counter() - investigation_started, 3
     )
