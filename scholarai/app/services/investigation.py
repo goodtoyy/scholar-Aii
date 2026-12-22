@@ -34,6 +34,7 @@ def _paper_reference(paper, analyzed=True):
         "medical_relevance_score": paper.get("medical_relevance_score"),
         "medical_relevance_level": paper.get("medical_relevance_level", ""),
         "medical_relevance_components": paper.get("medical_relevance_components", {}),
+        "search_screening": paper.get("search_screening", {}),
         "used_in_analysis": analyzed,
     }
 
@@ -122,16 +123,22 @@ def investigate(idea, config):
         medical_threshold = float(config.get("MEDICAL_SEARCH_RELEVANCE_THRESHOLD", 35))
     except (TypeError, ValueError):
         medical_threshold = 35.0
-    selected = [
-        paper for paper in analyzable
-        if paper.get("relevance_level") in {"direct", "partial"}
-        or (pico and paper.get("medical_relevance_score", 0) >= medical_threshold)
-    ]
+    if pico:
+        from app.services.search_screening import screen
+        selected = [
+            paper for paper in analyzable
+            if (paper.get("search_screening") or screen(paper, idea, pico)).get("eligible", False)
+        ]
+    else:
+        selected = [
+            paper for paper in analyzable
+            if paper.get("relevance_level") in {"direct", "partial"}
+        ]
     if pico:
         selected.sort(
             key=lambda paper: (
+                paper.get("search_screening", {}).get("score", 0),
                 paper.get("medical_relevance_score", 0),
-                paper.get("relevance_level") == "direct",
                 paper.get("relevance_score", 0),
             ),
             reverse=True,

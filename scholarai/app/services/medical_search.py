@@ -152,68 +152,8 @@ def decompose_pico(hypothesis):
 
 
 def generate_medical_queries(hypothesis, pico, max_queries=8):
-    """Build focused medical queries while retaining the original hypothesis."""
-    original = " ".join(str(hypothesis or "").split())
-    if not original:
-        return []
-    candidates = [original[:500]]
-    population = pico.get("population", "")
-    exposure = pico.get("exposure_intervention", "")
-    outcome = pico.get("outcome", "")
-    comparator = pico.get("comparator", "")
-    mechanisms = [
-        token.strip() for token in re.split(r"\b(?:through|via|mediated by)\b", original, flags=re.IGNORECASE)
-        if token.strip()
-    ][1:]
-    measurements = re.findall(
-        r"\b\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?\s*(?:hours?|minutes?|days?|weeks?|months?|years?|mg|mL|ng|µg|%|Hz|participants?|patients?)\b",
-        original,
-        flags=re.IGNORECASE,
-    )
-
-    if "pm2.5" in exposure.casefold():
-        candidates.append(f"pm2.5 {outcome}".strip())
-    core = [part for part in (population, exposure, outcome) if part]
-    if len(core) >= 2:
-        candidates.append(" ".join(core))
-    if exposure and outcome:
-        candidates.append(f"{exposure} {outcome}")
-    if population and outcome:
-        candidates.append(f"{population} {outcome}")
-    if comparator and exposure:
-        candidates.append(f"{exposure} {comparator}")
-    if population:
-        candidates.append(f"{population} study clinical observational")
-    if mechanisms:
-        for mechanism in mechanisms[:2]:
-            candidates.append(f"{exposure} {mechanism} {outcome}".strip())
-    for measurement in measurements[:2]:
-        candidates.append(f"{exposure} {outcome} {measurement}".strip())
-    if exposure and outcome:
-        candidates.append(f"{exposure} and {outcome} systematic review")
-        candidates.append(f"{exposure} and {outcome} conflicting studies")
-
-    concepts = " ".join((exposure, outcome, original)).casefold()
-    for canonical, alternatives in PICO_SYNONYMS.items():
-        if canonical in concepts:
-            for alternative in alternatives:
-                if exposure and canonical in exposure.casefold():
-                    candidates.append(f"{population} {alternative} {outcome}".strip())
-                elif outcome and canonical in outcome.casefold():
-                    candidates.append(f"{population} {exposure} {alternative}".strip())
-                else:
-                    candidates.append(f"{alternative} {outcome}".strip())
-
-    unique, seen = [], set()
-    for index, query in enumerate(candidates):
-        query = original if index == 0 else _clean(query)
-        key = re.sub(r"[^a-z0-9]+", " ", query.casefold()).strip()
-        if key and key not in seen:
-            seen.add(key)
-            unique.append(query[:500])
-        if len(unique) >= max(1, min(int(max_queries), 12)):
-            break
-    return unique
+    from app.services.search_screening import targeted_queries
+    return targeted_queries(hypothesis, pico, max_queries)
 
 
 def score_medical_relevance(paper, pico, weights=None):
