@@ -95,6 +95,20 @@ def search_crossref(query, limit=20, timeout=15):
     return papers, ""
 
 
+def _openalex_abstract(index):
+    """Reconstruct the abstract from OpenAlex's positional inverted index."""
+    if not isinstance(index, dict):
+        return ""
+    words = {}
+    for word, positions in index.items():
+        if not isinstance(word, str) or not isinstance(positions, list):
+            continue
+        for position in positions:
+            if isinstance(position, int) and 0 <= position < 20000:
+                words[position] = word
+    return " ".join(words[position] for position in sorted(words))
+
+
 def search_openalex(query, limit=20, timeout=15):
     payload = _get_json(
         "https://api.openalex.org/works",
@@ -117,7 +131,7 @@ def search_openalex(query, limit=20, timeout=15):
         papers.append({
             "paper_id": item.get("id") or item.get("doi") or "",
             "title": title,
-            "abstract": "",
+            "abstract": _openalex_abstract(item.get("abstract_inverted_index")),
             "authors": authors,
             "year": item.get("publication_year") or "",
             "published": str(item.get("publication_year") or ""),
