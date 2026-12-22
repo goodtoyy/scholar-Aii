@@ -60,12 +60,12 @@
     report = data;
     output.replaceChildren();
     status.textContent = "";
-    button.disabled = !data.papers_analyzed;
-    if (button.disabled) status.textContent = "An investigation with analyzed papers is required.";
+    button.disabled = !data.research_idea;
+    if (!data.papers_analyzed) status.textContent = "No analyzed papers: a provisional research plan can still be generated.";
     return originalRender(data);
   };
   button.addEventListener("click", async () => {
-    if (!report || !report.papers_analyzed || button.disabled) return;
+    if (!report || !report.research_idea || button.disabled) return;
     const current = ++generation;
     clearPdfButton();
     button.disabled = true;
@@ -79,8 +79,8 @@
       opposing_evidence: report.opposing_evidence, mixed_evidence: report.mixed_evidence,
       limitations: report.limitations, references: report.references,
       knowledge_graph: {nodes: (report.knowledge_graph?.nodes || [])
-        .filter(n => n.type === "research_gap" || n.type === "limitation")
-        .map(n => ({type: n.type, label: n.label, description: n.description,
+        .filter(n => ["research_gap", "limitation", "concept", "claim"].includes(n.type))
+        .map(n => ({type: n.type, label: n.label, description: n.description, stance: n.stance,
           sources: (n.sources || []).map(s => ({title: s.title}))}))}
     };
     try {

@@ -131,20 +131,27 @@ def _normalize_paper(paper):
 
 
 def _deduplicate_papers(papers):
-    unique = []
-    seen = set()
+    """Merge matching DOI or normalized title, retaining available abstracts."""
+    unique, by_key = [], {}
     for paper in papers:
-        doi = str(paper.get("doi") or "").strip().lower()
-        paper_id = str(paper.get("paper_id") or "").strip().lower()
-        normalized_title = " ".join(paper["title"].casefold().split())
-        key = (
-            f"doi:{doi}" if doi else
-            f"id:{paper_id}" if paper_id else
-            f"title:{normalized_title}"
-        )
-        if key not in seen:
-            seen.add(key)
-            unique.append(paper)
+        title = " ".join(str(paper.get("title") or "").casefold().split())
+        doi = str(paper.get("doi") or "").strip().casefold()
+        for prefix in ("https://doi.org/", "http://doi.org/", "doi:"):
+            if doi.startswith(prefix):
+                doi = doi[len(prefix):].strip()
+        keys = [("title", title)] if title else []
+        if doi:
+            keys.append(("doi", doi))
+        existing = next((by_key[key] for key in keys if key in by_key), None)
+        if existing is None:
+            existing = dict(paper)
+            unique.append(existing)
+        else:
+            for field, value in paper.items():
+                if value and not existing.get(field):
+                    existing[field] = value
+        for key in keys:
+            by_key[key] = existing
     return unique
 
 
@@ -377,10 +384,9 @@ def search_papers(idea, config, include_metadata=False):
             if item is not None
         ])) >= max_results:
             break
-        first_pages = [
-            (query, payload) for query, payload, page in current
-            if page == 0
-        ] or first_pages
+        first_pages = [(query, payload) for query, payload, page in current
+                       if (payload.get("pagination") or {}).get("hasMore")
+                       or (payload.get("pagination") or {}).get("has_more")]
 
     if query_errors:
         error_note = f"{len(query_errors)} ScholarXIV query/page request(s) failed; results may be incomplete."
@@ -395,11 +401,13 @@ def search_papers(idea, config, include_metadata=False):
     direct_source_errors = []
     if config.get("DIRECT_SCIENTIFIC_SOURCES"):
         try:
-            direct_papers, direct_source_errors = search_all_sources(
-                queries[0],
-                config,
-                limit=max(5, min(per_query_limit, 20)),
-            )
+            direct_papers = []
+            for query in queries[:2]:
+                found, errors = search_all_sources(
+                    query, config, limit=max(5, min(per_query_limit, 20))
+                )
+                direct_papers.extend(found)
+                direct_source_errors.extend(errors)
             deduplicated = _deduplicate_papers(deduplicated + direct_papers)
             if direct_papers:
                 for paper in direct_papers:
@@ -411,6 +419,15 @@ def search_papers(idea, config, include_metadata=False):
     before_filters = len(deduplicated)
     if pico:
         deduplicated = apply_medical_filters(deduplicated, config)
+    # Rank before truncation so broad early queries do not crowd out better matches.
+    from app.services.search_screening import screen
+    for paper in deduplicated:
+        paper["search_screening"] = screen(paper, idea, pico)
+    deduplicated.sort(key=lambda p: (
+        bool(p.get("search_screening", {}).get("eligible")),
+        p.get("search_screening", {}).get("score", 0),
+        bool(str(p.get("abstract") or "").strip()),
+    ), reverse=True)
     papers = deduplicated[:max_results]
 
     logger.info(

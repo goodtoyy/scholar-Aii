@@ -121,6 +121,7 @@
           <h3 id="evidence-explorer-title">Evidence linked to the knowledge graph</h3>
           <p class="muted">Expand a paper to inspect its citation and open the original source. Classifications reflect extracted claims, not independent proof.</p>
           <div class="evidence-explorer-grid">
+            <section><h4>Research concepts</h4><div id="kg-concepts"></div></section>
             <section><h4>Supporting evidence</h4><div id="kg-supporting-papers"></div></section>
             <section><h4>Opposing evidence</h4><div id="kg-opposing-papers"></div></section>
             <section><h4>Mixed and inconclusive evidence</h4><div id="kg-mixed-papers"></div></section>
@@ -157,9 +158,9 @@
           <div id="references"></div>
         </section>
         <section class="result-panel" id="proposal-panel">
-          <h3>Generate research proposal</h3>
-          <p class="muted">Turn this investigation's evidence and gaps into a draft research plan. Uses an additional AI request.</p>
-          <button type="button" id="generate-proposal">Generate research proposal</button>
+          <h3>Generate hypothesis and research plan</h3>
+          <p class="muted">Generate a testable hypothesis, study methodology, execution steps and timeline from this investigation. Uses an additional AI request.</p>
+          <button type="button" id="generate-proposal">Generate hypothesis &amp; research plan</button>
           <p id="proposal-status" role="status" aria-live="polite"></p>
           <div id="proposal-output"></div>
         </section>
