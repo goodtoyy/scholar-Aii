@@ -138,7 +138,7 @@ def assemble_knowledge_graph(idea, papers, analysis):
         title = paper.get("title", "")
         pid = add_node(
             "paper", title,
-            str(paper.get("abstract") or "")[:700],
+            paper.get("abstract", "")[:700],
             year=str(paper.get("year") or ""),
             authors=paper.get("authors", ""),
             url=paper.get("url", ""),
