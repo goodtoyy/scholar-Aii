@@ -63,7 +63,7 @@ def test_scholarxiv_uses_federated_search_and_normalizes_documented_fields():
     response = _scholarxiv_response(papers=[{
         "id": "https://arxiv.org/abs/2401.01234",
         "extractedID": "2401.01234v1",
-        "title": "A research paper",
+        "title": "A medical research paper",
         "summary": "The paper abstract.",
         "authors": ["A. Author", "B. Researcher"],
         "published": "2024-01-10T00:00:00Z",
@@ -78,7 +78,7 @@ def test_scholarxiv_uses_federated_search_and_normalizes_documented_fields():
         )
 
     assert len(papers) == 1
-    assert papers[0]["title"] == "A research paper"
+    assert papers[0]["title"] == "A medical research paper"
     assert papers[0]["abstract"] == "The paper abstract."
     assert papers[0]["authors"] == "A. Author, B. Researcher"
     assert papers[0]["year"] == "2024"
@@ -99,8 +99,8 @@ def test_scholarxiv_uses_federated_search_and_normalizes_documented_fields():
 
 def test_scholarxiv_deduplicates_by_doi():
     response = _scholarxiv_response(papers=[
-        {"title": "Paper one", "summary": "Abstract", "doi": "10.1234/ABC"},
-        {"title": "Different title for same DOI", "summary": "Abstract", "doi": "10.1234/abc"},
+        {"title": "Medical paper one", "summary": "Abstract", "doi": "10.1234/ABC"},
+        {"title": "Different medical title for same DOI", "summary": "Abstract", "doi": "10.1234/abc"},
     ])
     with patch("app.services.scholarxiv.requests.get", return_value=response):
         papers = search_papers("research query", TestConfig.__dict__)

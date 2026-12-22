@@ -318,3 +318,12 @@ def apply_medical_filters(papers, config):
                 filtered.append(paper)
         result = filtered
     return result
+
+
+def is_medical_paper(paper):
+    """Conservative topical screen; source membership alone is not proof of relevance."""
+    text = " ".join(str(paper.get(k) or "") for k in ("title", "abstract", "category", "journal")).casefold()
+    domains = detect_research_domains(text)
+    if "Medicine and health" in domains:
+        return True
+    return bool(re.search(r"\b(clinical|medical|medicine|patient[s]?|disease[s]?|diagnos\w*|therap\w*|treatment[s]?|epidemiolog\w*|cardiovascular|diabetes|hypertension|cancer|mortality|morbidity|health|biomedical|hospital|neuropsycholog\w*|psychiatr\w*|patholog\w*|infection[s]?|physiolog\w*|pharmacolog\w*|oncolog\w*|stroke|sleep|pregnan\w*|immunolog\w*|vaccin\w*|surgery|nursing)\b", text))

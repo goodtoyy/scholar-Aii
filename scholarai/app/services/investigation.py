@@ -25,6 +25,8 @@ def _paper_reference(paper, analyzed=True):
         "url": paper.get("url", ""),
         "doi": paper.get("doi", ""),
         "source": paper.get("source", ""),
+        "journal": paper.get("journal", ""),
+        "abstract": paper.get("abstract", ""),
         "research_categories": paper.get("research_categories", []),
         "study_type": paper.get("study_type", ""),
         "relevance_level": paper.get("relevance_level", ""),
@@ -44,7 +46,7 @@ def _screening_summary(papers):
     return counts
 
 
-def _empty_report(idea, retrieval, papers, message, investigation_id=None):
+def _empty_report(idea, retrieval, papers, message, investigation_id=None, config=None):
     limitations = [message]
     if retrieval.get("note"):
         limitations.append(str(retrieval["note"]))
@@ -56,6 +58,7 @@ def _empty_report(idea, retrieval, papers, message, investigation_id=None):
         "mixed_evidence": [],
         "limitations": limitations,
         "references": [],
+        "discovered_papers": [_paper_reference(paper, analyzed=False) for paper in papers],
         "paper_assessments": [
             _paper_reference(paper, analyzed=False) for paper in papers
         ],
@@ -65,7 +68,7 @@ def _empty_report(idea, retrieval, papers, message, investigation_id=None):
         "papers_analyzed": 0,
         "screening": _screening_summary(papers),
         "retrieval": retrieval,
-        "providers": {"literature": "ScholarXIV", "analysis": _analysis_name(config)},
+        "providers": {"literature": "ScholarXIV", "analysis": _analysis_name(config or {})},
         "knowledge_graph": assemble_knowledge_graph(idea, papers, {}),
         "investigation_id": investigation_id,
     }
@@ -85,7 +88,7 @@ def investigate(idea, config):
             retrieval,
             papers,
             "ScholarXIV returned no matching papers. This means the search did not retrieve evidence; it does not mean the hypothesis is false.",
-            investigation_id,
+            investigation_id, config,
         )
         save_investigation(config.get("DATABASE_PATH", ""), investigation_id, idea, report)
         return report
@@ -151,17 +154,17 @@ def investigate(idea, config):
             retrieval,
             papers,
             "Papers were retrieved, but none had enough topical overlap with the hypothesis and a usable abstract to justify evidence analysis. The hypothesis remains unassessed.",
-            investigation_id,
+            investigation_id, config,
         )
         save_investigation(config.get("DATABASE_PATH", ""), investigation_id, idea, report)
         return report
 
     try:
         max_analysis = max(
-            1, min(int(config.get("GEMINI_MAX_ANALYSIS_PAPERS", 20)), 40)
+            16, min(int(config.get("GEMINI_MAX_ANALYSIS_PAPERS", 16)), 40)
         )
     except (TypeError, ValueError):
-        max_analysis = 20
+        max_analysis = 16
     selected = selected[:max_analysis]
 
     mode = config.get("AI_PROVIDER", "gemini")
@@ -216,6 +219,8 @@ def investigate(idea, config):
         assessments.append(item)
     report["paper_assessments"] = assessments
     report["references"] = [_paper_reference(paper) for paper in selected]
+    selected_ids = {id(paper) for paper in selected}
+    report["discovered_papers"] = [_paper_reference(paper, analyzed=id(paper) in selected_ids) for paper in papers]
 
     excluded = len(papers) - len(selected)
     if excluded:

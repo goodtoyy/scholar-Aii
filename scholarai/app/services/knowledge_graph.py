@@ -144,6 +144,7 @@ def assemble_knowledge_graph(idea, papers, analysis):
             url=paper.get("url", ""),
             doi=paper.get("doi", ""),
             journal=paper.get("journal", paper.get("journal_title", "")),
+            source=paper.get("source", ""),
             relevance_level=paper.get("relevance_level", ""),
             study_type=paper.get("study_type", ""),
         )
@@ -476,7 +477,7 @@ Supplied papers:
 
 def analyze_knowledge_graph(idea, papers, config):
     """Extract a larger graph in bounded batches and merge overlapping concepts safely."""
-    max_papers = _bounded_int(config.get("GEMINI_KG_MAX_PAPERS", 8), 8, 1, 12)
+    max_papers = _bounded_int(config.get("GEMINI_KG_MAX_PAPERS", 16), 16, 16, 40)
     batch_size = _bounded_int(config.get("GEMINI_KG_BATCH_SIZE", 4), 4, 2, 10)
     workers = _bounded_int(config.get("GEMINI_KG_MAX_WORKERS", 2), 2, 1, 3)
     usable = [

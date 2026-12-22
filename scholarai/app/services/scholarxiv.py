@@ -14,7 +14,7 @@ from app.services.hypothesis import (
 )
 
 from app.services.errors import IntegrationError
-from app.services.medical_search import apply_medical_filters, decompose_pico, generate_medical_queries, is_medical_hypothesis
+from app.services.medical_search import apply_medical_filters, is_medical_paper, decompose_pico, generate_medical_queries, is_medical_hypothesis
 from app.services.research_sources import search_all_sources
 
 
@@ -124,6 +124,7 @@ def _normalize_paper(paper):
         "doi": paper.get("doi") or "",
         "source": paper.get("source") or (sources[0] if sources else "ScholarXIV"),
         "sources": sources,
+        "journal": paper.get("journal") or paper.get("journalTitle") or "",
         "category": paper.get("category") or paper.get("primaryCategory") or "",
         "study_type": paper.get("workType") or paper.get("publicationType") or "",
         "citation_count": paper.get("citationCount"),
@@ -269,11 +270,11 @@ def search_papers(idea, config, include_metadata=False):
     base_url = config.get("SCHOLARXIV_BASE_URL", "https://scholarxiv.com").rstrip("/")
     url = f"{base_url}/api/v1/papers/search"
     try:
-        max_results = max(1, min(int(config.get("SCHOLARXIV_MAX_RESULTS", 50)), 100))
+        max_results = max(70, min(int(config.get("SCHOLARXIV_MAX_RESULTS", 70)), 100))
         max_pages = max(1, min(int(config.get("SCHOLARXIV_MAX_PAGES", 2)), 5))
         timeout = float(config.get("SCHOLARXIV_TIMEOUT", 25))
     except (TypeError, ValueError):
-        max_results, max_pages, timeout = 50, 2, 25.0
+        max_results, max_pages, timeout = 70, 2, 25.0
 
     per_query_limit = min(
         50,
@@ -411,6 +412,16 @@ def search_papers(idea, config, include_metadata=False):
     before_filters = len(deduplicated)
     if pico:
         deduplicated = apply_medical_filters(deduplicated, config)
+    # Rank the entire candidate pool before applying the result cap.
+    # Medical-only mode excludes unrelated non-medical records.
+    medical_excluded = 0
+    if deduplicated:
+        medical_candidates = [p for p in deduplicated if is_medical_paper(p)]
+        medical_excluded = len(deduplicated) - len(medical_candidates)
+        from app.services.medical_search import score_medical_relevance
+        deduplicated = sorted(medical_candidates, key=lambda p: (
+            score_medical_relevance(p, pico)["score"] if pico else 0, bool(p.get("abstract"))
+        ), reverse=True)
     papers = deduplicated[:max_results]
 
     logger.info(
@@ -445,6 +456,8 @@ def search_papers(idea, config, include_metadata=False):
             "result_limit": max_results,
             "per_query_limit": per_query_limit,
         },
+        "medical_only": True,
+        "medical_excluded": medical_excluded,
         "raw_results": len(raw_items),
         "unique_results": len(_deduplicate_papers(normalized)),
     }

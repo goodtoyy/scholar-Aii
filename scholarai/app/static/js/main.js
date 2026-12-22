@@ -133,6 +133,7 @@ function renderResults(data) {
   renderList(limitations, data.limitations, "No additional limitations were returned.");
   renderList(assessments, data.paper_assessments, "No paper assessments were available.");
   renderList(references, data.references, "No references were used in the analysis.");
+  renderDiscoveredPapers(data.discovered_papers || []);
   resultsSection.hidden = false;
   renderKnowledgeGraph(data.knowledge_graph);
   renderEvidenceExplorer(data.knowledge_graph);
@@ -212,6 +213,8 @@ function showKnowledgeDetails(item, isEdge = false) {
     panel.append(makeText("p", "graph-type-label", item.type.replaceAll("_", " ")));
   }
   if (item.description || item.evidence) panel.append(makeText("p", "", item.description || item.evidence));
+  if (item.authors) panel.append(makeText("p", "muted", "Authors: " + item.authors));
+  if (item.source && !isEdge) panel.append(makeText("p", "muted", "Source: " + item.source));
   if (item.journal) panel.append(makeText("p", "muted", "Journal: " + item.journal));
   if (item.year) panel.append(makeText("p", "muted", "Publication year: " + item.year));
   if (item.doi) panel.append(makeText("p", "muted", "DOI: " + item.doi));
@@ -337,6 +340,7 @@ function renderKnowledgeGraph(graph) {
         year: node.year || "",
         authors: node.authors || "",
         journal: node.journal || "",
+        source: node.source || "",
         doi: node.doi || "",
         abstract: node.description || "",
       },
@@ -757,4 +761,28 @@ function showKnowledgeStatDetails(kind, label) {
     button.addEventListener("click", () => showKnowledgeDetails(item, !item.type));
     panel.append(button);
   }
+}
+
+// Show all retrieved papers separately from the subset analyzed by AI.
+function renderDiscoveredPapers(papers) {
+  const references = document.querySelector("#references");
+  if (!references || !Array.isArray(papers)) return;
+  const old = document.querySelector("#discovered-papers");
+  if (old) old.remove();
+  const section = document.createElement("section");
+  section.id = "discovered-papers";
+  section.append(makeText("h3", "", "Discovered medical papers (" + papers.length + ")"));
+  section.append(makeText("p", "muted", "Retrieved papers are not necessarily analyzed or evidence for the hypothesis."));
+  const list = document.createElement("div");
+  section.append(list);
+  for (const paper of papers) {
+    const detail = document.createElement("details");
+    detail.className = "evidence-paper-detail";
+    detail.append(makeText("summary", "", paper.title || "Untitled paper"));
+    detail.append(makeText("p", "muted", [paper.authors, paper.year, paper.journal, paper.source, paper.used_in_analysis ? "Selected for analysis" : "Not selected for analysis"].filter(Boolean).join(" · ")));
+    if (paper.abstract) detail.append(makeText("p", "", paper.abstract));
+    appendSourceLinks(detail, [paper]);
+    list.append(detail);
+  }
+  references.insertAdjacentElement("afterend", section);
 }
