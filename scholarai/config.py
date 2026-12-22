@@ -14,8 +14,8 @@ class Config:
     SCHOLARXIV_API_KEY = os.getenv("SCHOLARXIV_API_KEY", "").strip()
     SCHOLARXIV_BASE_URL = os.getenv("SCHOLARXIV_BASE_URL", "https://scholarxiv.com").rstrip("/")
     SCHOLARXIV_TIMEOUT = float(os.getenv("SCHOLARXIV_TIMEOUT", "25"))
-    SCHOLARXIV_MAX_RESULTS = int(os.getenv("SCHOLARXIV_MAX_RESULTS", "50"))
-    SCHOLARXIV_QUERY_RESULTS = int(os.getenv("SCHOLARXIV_QUERY_RESULTS", "20"))
+    SCHOLARXIV_MAX_RESULTS = int(os.getenv("SCHOLARXIV_MAX_RESULTS", "160"))
+    SCHOLARXIV_QUERY_RESULTS = int(os.getenv("SCHOLARXIV_QUERY_RESULTS", "40"))
     SCHOLARXIV_MAX_PAGES = int(os.getenv("SCHOLARXIV_MAX_PAGES", "2"))
     SCHOLARXIV_SEARCH_MAX_WORKERS = int(os.getenv("SCHOLARXIV_SEARCH_MAX_WORKERS", "2"))
 
@@ -40,7 +40,7 @@ class Config:
     ).rstrip("/")
     GEMINI_TIMEOUT = float(os.getenv("GEMINI_TIMEOUT", "45"))
     GEMINI_MAX_ATTEMPTS = int(os.getenv("GEMINI_MAX_ATTEMPTS", "2"))
-    GEMINI_MAX_ANALYSIS_PAPERS = int(os.getenv("GEMINI_MAX_ANALYSIS_PAPERS", "8"))
+    GEMINI_MAX_ANALYSIS_PAPERS = int(os.getenv("GEMINI_MAX_ANALYSIS_PAPERS", "16"))
     GEMINI_BATCH_SIZE = int(os.getenv("GEMINI_BATCH_SIZE", "4"))
     GEMINI_MAX_WORKERS = int(os.getenv("GEMINI_MAX_WORKERS", "2"))
     GEMINI_MAX_ABSTRACT_CHARS = int(os.getenv("GEMINI_MAX_ABSTRACT_CHARS", "3000"))
@@ -48,7 +48,7 @@ class Config:
     GEMINI_KG_MAX_ABSTRACT_CHARS = int(os.getenv("GEMINI_KG_MAX_ABSTRACT_CHARS", "2200"))
     GEMINI_KG_BATCH_SIZE = int(os.getenv("GEMINI_KG_BATCH_SIZE", "4"))
     GEMINI_KG_MAX_WORKERS = int(os.getenv("GEMINI_KG_MAX_WORKERS", "2"))
-    DIRECT_SCIENTIFIC_SOURCES = os.getenv("DIRECT_SCIENTIFIC_SOURCES", "false").strip().lower() in {"1", "true", "yes"}
+    DIRECT_SCIENTIFIC_SOURCES = os.getenv("DIRECT_SCIENTIFIC_SOURCES", "true").strip().lower() in {"1", "true", "yes"}
     CROSSREF_TIMEOUT = float(os.getenv("CROSSREF_TIMEOUT", "15"))
     EUROPEPMC_TIMEOUT = float(os.getenv("EUROPEPMC_TIMEOUT", "15"))
     PUBMED_TIMEOUT = float(os.getenv("PUBMED_TIMEOUT", "15"))
