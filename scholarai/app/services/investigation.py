@@ -7,9 +7,6 @@ from app.services.medical_search import score_medical_relevance
 from app.services.scholarxiv import search_papers
 import time
 import uuid
-import logging
-
-logger = logging.getLogger(__name__)
 
 from app.services.storage import save_investigation
 
@@ -242,13 +239,6 @@ def investigate(idea, config):
         report["knowledge_graph"] = assemble_knowledge_graph(idea, selected, {})
         report["knowledge_graph"]["status"] = "unavailable"
         report.setdefault("limitations", []).append(logger_message)
-    except Exception:
-        logger.exception("Unexpected knowledge graph failure")
-        report["knowledge_graph"] = assemble_knowledge_graph(idea, selected, {})
-        report["knowledge_graph"]["status"] = "unavailable"
-        report.setdefault("limitations", []).append(
-            "The knowledge graph could not be generated. Evidence analysis remains available."
-        )
 
     # Keep evidence visible even when the separate graph extraction fails or
     # returns no claims. Reuse only findings already linked to retrieved papers.
