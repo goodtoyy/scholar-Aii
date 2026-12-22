@@ -276,11 +276,11 @@ def search_papers(idea, config, include_metadata=False):
     base_url = config.get("SCHOLARXIV_BASE_URL", "https://scholarxiv.com").rstrip("/")
     url = f"{base_url}/api/v1/papers/search"
     try:
-        max_results = max(1, min(int(config.get("SCHOLARXIV_MAX_RESULTS", 50)), 100))
+        max_results = max(1, min(int(config.get("SCHOLARXIV_MAX_RESULTS", 160)), 200))
         max_pages = max(1, min(int(config.get("SCHOLARXIV_MAX_PAGES", 2)), 5))
         timeout = float(config.get("SCHOLARXIV_TIMEOUT", 25))
     except (TypeError, ValueError):
-        max_results, max_pages, timeout = 50, 2, 25.0
+        max_results, max_pages, timeout = 160, 2, 25.0
 
     per_query_limit = min(
         50,
@@ -399,23 +399,34 @@ def search_papers(idea, config, include_metadata=False):
     ]
     deduplicated = _deduplicate_papers(normalized)
     direct_source_errors = []
+    direct_queries = []
     if config.get("DIRECT_SCIENTIFIC_SOURCES"):
-        try:
-            direct_papers = []
-            for query in queries[:2]:
-                found, errors = search_all_sources(
-                    query, config, limit=max(5, min(per_query_limit, 20))
+        from app.services.search_screening import screen
+        # Search additional formulations when the first pass yields too few
+        # usable, topically relevant abstracts. Never manufacture matches.
+        for query in queries[:4]:
+            if len(direct_queries) >= 2:
+                eligible_count = sum(
+                    bool(str(p.get("abstract") or "").strip())
+                    and screen(p, idea, pico).get("eligible", False)
+                    for p in deduplicated
                 )
-                direct_papers.extend(found)
+                if eligible_count >= 16:
+                    break
+            try:
+                found, errors = search_all_sources(
+                    query, config, limit=max(5, min(per_query_limit, 40))
+                )
+                direct_queries.append(query)
                 direct_source_errors.extend(errors)
-            deduplicated = _deduplicate_papers(deduplicated + direct_papers)
-            if direct_papers:
-                for paper in direct_papers:
-                    if paper.get("source") not in sources_seen:
-                        sources_seen.append(paper["source"])
-        except Exception as exc:
-            logger.warning("Direct scientific source search failed: %s", type(exc).__name__)
-            direct_source_errors = [{"source": "Direct sources", "error": type(exc).__name__}]
+                deduplicated = _deduplicate_papers(deduplicated + found)
+                for paper in found:
+                    source = paper.get("source")
+                    if source and source not in sources_seen:
+                        sources_seen.append(source)
+            except Exception as exc:
+                logger.warning("Direct scientific source search failed: %s", type(exc).__name__)
+                direct_source_errors.append({"source": "Direct sources", "error": type(exc).__name__})
     before_filters = len(deduplicated)
     if pico:
         deduplicated = apply_medical_filters(deduplicated, config)
@@ -440,6 +451,7 @@ def search_papers(idea, config, include_metadata=False):
         "pico": pico,
         "query_errors": query_errors,
         "direct_source_errors": direct_source_errors,
+        "direct_queries": direct_queries,
         "filters": {
             "date_years": config.get("MEDICAL_SEARCH_DATE_YEARS", 0) if pico else 0,
             "study_designs": config.get("MEDICAL_SEARCH_STUDY_DESIGNS", "") if pico else "",
