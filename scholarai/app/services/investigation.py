@@ -66,12 +66,11 @@ def _add_report_context(graph, retrieval, limitations):
                               relation="query_context" if kind == "concept" else "report_limitation",
                               evidence=description, sources=[], confidence="unclear"))
     pico = retrieval.get("pico") or {}
-    if not any(n.get("type") == "concept" for n in nodes):
-        for field in ("population", "exposure_intervention", "comparator", "outcome"):
-            value = pico.get(field)
-            if isinstance(value, str) and value.strip():
-                add("concept", value, "Search query component (" + field.replace("_", " ") +
-                    "); not an independently verified scientific finding.", concept_type="context", sources=[])
+    for field in ("population", "exposure_intervention", "comparator", "outcome"):
+        value = pico.get(field)
+        if isinstance(value, str) and value.strip():
+            add("concept", value, "Search query component (" + field.replace("_", " ") +
+                "); not an independently verified scientific finding.", concept_type="context", sources=[])
     if not any(n.get("type") == "limitation" for n in nodes):
         for item in limitations or []:
             if isinstance(item, str) and item.strip():
