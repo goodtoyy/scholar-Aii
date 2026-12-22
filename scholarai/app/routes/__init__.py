@@ -11,6 +11,11 @@ main_bp = Blueprint("main", __name__)
 
 @main_bp.route("/")
 def index():
+    return render_template("landing.html")
+
+
+@main_bp.get("/workspace")
+def workspace():
     return render_template("index.html")
 
 
