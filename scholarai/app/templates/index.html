@@ -13,30 +13,12 @@
   <body>
     <main class="container">
       <header class="brand-header">
-        <a class="brand-lockup" href="#top" aria-label="Tibebegnaw home">
+        <a class="brand-lockup" href="{{ url_for('main.index') }}" aria-label="Tibebegnaw home">
           <img src="{{ url_for('static', filename='brand-mark.svg') }}" alt="" width="48" height="48">
           <span><strong lang="am">ጥበበኛው</strong><small>Medical Research Engine</small></span>
         </a>
-        <nav aria-label="Main navigation"><a href="#features">Features</a><a href="#workspace" class="nav-cta">Open engine ↗</a></nav>
+        <nav aria-label="Main navigation"><a href="{{ url_for('main.index') }}">← Home</a></nav>
       </header>
-      <section class="landing-hero" id="top">
-        <div class="hero-copy">
-          <p class="eyebrow">Medical Research Engine</p>
-          <h1 class="hero-wordmark" lang="am">ጥበበኛው</h1>
-          <p class="hero-subtitle">Research with wisdom.</p>
-          <p class="tagline">Explore medical literature, connect scientific evidence, and develop stronger research hypotheses.</p>
-          <a class="landing-cta" href="#workspace">Launch research engine <span aria-hidden="true">→</span></a>
-          <p class="brand-motto" lang="am">ጥናትን በጥበብ።</p>
-        </div>
-        <div class="hero-art" aria-hidden="true">
-          <img src="{{ url_for('static', filename='research-orbit.svg') }}" alt="">
-        </div>
-      </section>
-      <section class="feature-strip" id="features" aria-label="Research features">
-        <div><span>01</span><strong>Literature search</strong><p>Find relevant scientific papers.</p></div>
-        <div><span>02</span><strong>Evidence mapping</strong><p>Explore connections between findings.</p></div>
-        <div><span>03</span><strong>Hypothesis development</strong><p>Build and critique research ideas.</p></div>
-      </section>
       <section class="hero workspace" id="workspace">
         <p class="eyebrow">Research workspace</p>
         <h2>Investigate a hypothesis</h2>

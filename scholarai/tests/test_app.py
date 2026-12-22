@@ -9,8 +9,19 @@ def test_homepage_returns_success():
         response = client.get("/")
 
     assert response.status_code == 200
-    assert b"ScholarAI" in response.data
-    assert b"Investigate medical hypotheses with scientific evidence" in response.data
+    assert "ጥበበኛው" in response.get_data(as_text=True)
+    assert b"Start research" in response.data
+    assert b'id="research-form"' not in response.data
+
+
+def test_workspace_returns_research_form():
+    app = create_app()
+    app.config.update(TESTING=True)
+
+    with app.test_client() as client:
+        response = client.get("/workspace")
+
+    assert response.status_code == 200
     assert b'id="research-form"' in response.data
     assert b"Supporting evidence" in response.data
 
